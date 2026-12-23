@@ -285,6 +285,29 @@ def test_low_confidence_bathy_floor_photons_are_not_stored(db, monkeypatch):
     ]
 
 
+def test_signal_confidence_does_not_apply_to_bathy_floor_photons(db, monkeypatch):
+    """-cl/--confidence-level is ATL03's land confidence, often low over water."""
+    photons = _photons([-120.5, -120.4, -120.3]).assign(
+        class_code=[1, 1, 40],
+        confidence=[3, 4, 1],
+        bathy_confidence=[-1.0, -1.0, 0.95],
+    )
+    monkeypatch.setattr(db, "_classify_h5", lambda *_a, **_k: (photons, "EPSG:4979"))
+    db.download_new_granules(PART_1)
+
+    found = db.query_photons(
+        PART_1,
+        photon_classes=(1, 40),
+        min_bathy_confidence=0.9,
+        min_confidence_level=4,
+    )
+
+    assert sorted(zip(found["class_code"], found["confidence"], strict=True)) == [
+        (1, 4),
+        (40, 1),
+    ]
+
+
 def test_each_part_fetches_and_reads_its_own_copy_of_a_shared_granule(db, monkeypatch):
     """The case in the module docstring: adjacent parts share a granule.
 

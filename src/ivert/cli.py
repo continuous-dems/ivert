@@ -1201,7 +1201,8 @@ def _check_projection_option(projection: str) -> tuple["pyproj.CRS", str | None]
     help=(
         "Minimum ATL03 signal confidence level to save (1-4). Photons below this "
         "level are discarded before writing to the database. "
-        "1=low (keep all), 2=medium, 3=high, 4=very-high."
+        "1=low (keep all), 2=medium, 3=high, 4=very-high. Not applied to "
+        "bathy-floor (class 40) photons; see -bc."
     ),
 )
 @click.option(
@@ -3383,7 +3384,8 @@ def _run_validate(
     help=(
         "Minimum ATL03 signal confidence level to use (1-4). Photons below this "
         "level are excluded from validation. "
-        "1=low (keep all), 2=medium, 3=high, 4=very-high."
+        "1=low (keep all), 2=medium, 3=high, 4=very-high. Not applied to "
+        "bathy-floor (class 40) photons; see -bc."
     ),
 )
 @click.option(
