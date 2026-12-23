@@ -30,11 +30,9 @@ def photon_classes() -> tuple[tuple[int, str], ...]:
     Read from globato's ``PHOTON_CLASSES``. Raises ``ImportError`` if globato is
     not installed.
     """
-    from globato.streams.readers.icesat2 import (  # noqa: PLC0415 - slow import
-        PHOTON_CLASSES,
-    )
+    from ivert.utils.globato_reader import icesat2  # noqa: PLC0415 - slow import
 
-    return tuple(PHOTON_CLASSES.items())
+    return tuple(icesat2.PHOTON_CLASSES.items())
 
 
 def class_descriptions() -> dict[int, str]:

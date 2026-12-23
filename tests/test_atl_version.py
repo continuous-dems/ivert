@@ -10,10 +10,10 @@ from types import SimpleNamespace
 from typing import ClassVar
 
 import pytest
-from globato.streams.readers.icesat2 import ATL03Reader
 
 from ivert import icesat2_database_v2 as is2db
 from ivert.icesat2_requests import ICESat2RequestsCSV, normalize_atl_version
+from ivert.utils.globato_reader import icesat2 as globato_icesat2
 
 V007_GRANULE = "ATL03_20241107234251_08052501_007_01_subsetted.h5"
 V006_GRANULE = "ATL03_20241107234251_08052501_006_01_subsetted.h5"
@@ -331,6 +331,7 @@ def test_the_installed_globato_accepts_the_version_and_refuses_other_releases(tm
     """Compatibility with the globato actually installed, without any network."""
     granule = tmp_path / V007_GRANULE
     granule.write_bytes(b"")
+    ATL03Reader = globato_icesat2.ATL03Reader  # noqa: N806 - a class
 
     assert ATL03Reader(str(granule), atl_version="007").atl_version == "007"
     assert ATL03Reader(str(granule), atl_version=7).atl_version == "007"

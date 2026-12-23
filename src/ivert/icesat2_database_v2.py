@@ -27,7 +27,6 @@ import fetchez
 import fetchez.core
 import fetchez.spatial
 import globato
-import globato.streams.readers.icesat2
 import h5py
 import numpy as np
 import pandas as pd
@@ -58,6 +57,7 @@ from ivert.photon_classes import (
 )
 from ivert.utils.bbox import BBox, BBoxWithDates, with_int_dates
 from ivert.utils.cuboid_funcs import BBOX_LEN, BBOX_WITH_DATES_LEN
+from ivert.utils.globato_reader import icesat2 as globato_icesat2
 from ivert.utils.paths import absolute_path
 
 if TYPE_CHECKING:
@@ -66,9 +66,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-try:
-    from globato.streams.readers.icesat2 import AuxiliaryDataError
-except ImportError:  # globato before #273, which never raises it
+if hasattr(globato_icesat2, "AuxiliaryDataError"):
+    AuxiliaryDataError = globato_icesat2.AuxiliaryDataError
+else:  # globato before #273, which never raises it
 
     class AuxiliaryDataError(Exception):  # type: ignore[no-redef]
         """Stands in for globato's, which older releases don't have."""
@@ -362,7 +362,7 @@ def _prefetch_aux_granules(
 
     def fetch(h5_fn: str) -> list[str | None]:
         # Looked up when called, not imported by name, so tests can replace it.
-        reader = globato.streams.readers.icesat2.ATL03Reader(
+        reader = globato_icesat2.ATL03Reader(
             h5_fn,
             cache_dir=cache_dir,
             classes="1",
@@ -1913,7 +1913,7 @@ class IS2Database:
                 tmax]. Must be in WGS84 (EPSG: 4326) coordinates, and yyyymmdd integers
                 for the date. Date range is not inclusive of the max date.
             photon_classes: Photon classes to include in the query. See
-                globato/streams/readers/icesat2.py for the full list. Defaults to (1, 6,
+                'ivert classes' for the full list. Defaults to (1, 6,
                 40) (ground, land_ice, and bathy_floor photons).
             min_bathy_confidence: The minimum ATL24 confidence for bathymetric
                 (class 40) photons to include (0.0-1.0).
