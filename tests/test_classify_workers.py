@@ -12,10 +12,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import ClassVar
 
-import globato.streams.readers.icesat2 as g
 import pytest
 
 from ivert import icesat2_database_v2 as is2db
+from ivert.utils.globato_reader import icesat2 as g
 
 GiB = 1 << 30
 

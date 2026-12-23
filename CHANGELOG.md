@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - `_summary_stats.txt` gives its statistics to three decimal places instead of two (#238). Values below 0.01 still get enough places to show two significant digits.
+- IVERT finds globato's ICESat-2 reader at the path [globato #363](https://github.com/continuous-dems/globato/pull/363) moves it to, `globato.elevation.streams.readers.icesat2`, and falls back to the old one, `globato.streams.readers.icesat2` (#241). It works with globato releases from before and after the move.
 - IVERT now needs `transformez>=1.0.1` (#235), for the `vdatum:mtl` and `vdatum:dtl` references. transformez 1.0.1 also extracts the NOAA VDatum model grids (such as xGEOID20B, about 200 MB) into its cache, where 1.0.0 extracted them into whatever folder `ivert` was run from.
 
 ### Fixed

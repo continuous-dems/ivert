@@ -5,8 +5,7 @@ import sys
 import pytest
 
 from ivert import photon_classes
-
-GLOBATO_READER = "globato.streams.readers.icesat2"
+from ivert.utils import globato_reader
 
 # Some of globato's real descriptions, out of numeric order.
 FAKE_CLASSES = {
@@ -21,8 +20,7 @@ FAKE_CLASSES = {
 @pytest.fixture
 def fake_classes(monkeypatch):
     """Give globato's PHOTON_CLASSES only the classes above, in that order."""
-    module = pytest.importorskip(GLOBATO_READER)
-    monkeypatch.setattr(module, "PHOTON_CLASSES", dict(FAKE_CLASSES))
+    monkeypatch.setattr(globato_reader.icesat2, "PHOTON_CLASSES", dict(FAKE_CLASSES))
 
 
 def test_named_constants_match_globato():
@@ -86,6 +84,8 @@ def test_names_are_snake_case_labels():
 
 def test_without_globato_the_classes_raise_import_error(monkeypatch):
     """With globato missing, asking for the classes is an ImportError."""
-    monkeypatch.setitem(sys.modules, GLOBATO_READER, None)
+    monkeypatch.delitem(sys.modules, "ivert.utils.globato_reader")
+    monkeypatch.setitem(sys.modules, "globato.elevation.streams.readers", None)
+    monkeypatch.setitem(sys.modules, "globato.streams.readers", None)
     with pytest.raises(ImportError):
         photon_classes.photon_classes()
