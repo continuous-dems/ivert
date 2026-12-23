@@ -429,7 +429,7 @@ def test_download_rejects_bad_requests(downloads, args, message):
     assert downloads == []
 
 
-AFTER_ATL24 = ["-ds", "2025.01.01", "-de", "2025.02.01", "--", "-120/-119/35/36"]
+AFTER_ATL24 = ["-ds", "2026.07.01", "-de", "2026.08.01", "--", "-120/-119/35/36"]
 
 
 @pytest.mark.usefixtures("standin")
@@ -438,8 +438,8 @@ def test_download_past_the_atl24_cutoff_asks_first(downloads):
     result = _run("download", *AFTER_ATL24, stdin="n\n")
 
     assert result.exit_code == 1
-    assert "ATL24 bathymetry data is not available after 2024-11-07" in result.output
-    assert "Your current request ends at 2025-02-01." in result.output
+    assert "ATL24 bathymetry data is not available after 2026-06-13" in result.output
+    assert "Your current request ends at 2026-08-01." in result.output
     assert downloads == []
 
 
