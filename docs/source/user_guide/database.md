@@ -59,7 +59,9 @@ Classification uses the machine it is on. Each subset also needs its ATL08 (land
 | `-ds, --date-start TEXT` | one year and one week ago | Start of the search window. Accepts dateparser formats: `2023-01-01`, `"1 year ago"`, `20230101` |
 | `-de, --date-end TEXT` | one week ago | End of the search window |
 
-> **Note:** ATL24 (bathymetry) data is only available through approximately November 2024. For bathymetric validation, use a date range ending at or before `2024-11-07`.
+> **Note:** ATL24 (bathymetry) data is only available through 13 June 2026 (ATL24 version 3). For bathymetric validation, use a date range ending at or before `2026-06-13`.
+>
+> Each tile records the ATL24 granule its seafloor photons came from. `ivert validate` warns when that granule was built from a different ATL03 release than the tile, or was not recorded, as in tiles downloaded with IVERT 0.7.1 or earlier. To replace them, run `ivert database download --replace` over the same area and dates. `globato` 0.6.1 and earlier reuse an ATL24 file of an older release if one is in the cache, so with those versions first delete the old files (for version 2, `ATL24_*_006_*.h5`) from the `icesat2` folder of the ICESat-2 download directory (the `icesat2_download_directory` setting).
 
 ### Photon class options
 

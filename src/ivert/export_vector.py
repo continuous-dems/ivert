@@ -53,6 +53,7 @@ _INDEX_SIGNATURE_VARS = ("filename", "granule_id", "data_bbox_xmin", "data_bbox_
 # into collisions, so the index columns get explicit short aliases instead.
 _INDEX_SHAPEFILE_ALIASES = {
     "source_granule": "src_gran",
+    "atl24_granule": "atl24_gran",
     "horizontal_datum": "horiz_dtm",
     "vertical_datum": "vert_dtm",
     "query_bbox_xmin": "q_xmin",

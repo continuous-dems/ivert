@@ -219,6 +219,29 @@ def _atl_release_from_filename(filename: str) -> str | None:
     return parts[_ATL_RELEASE_FIELD] if len(parts) > _ATL_RELEASE_FIELD else None
 
 
+def _atl24_granule_on_disk(h5_fn: str | Path, cache_dir: str | Path) -> str:
+    """Return the name of the ATL24 granule on disk for an ATL03 file, or "".
+
+    globato leaves the ATL24 granule it classified the file with beside it or in the
+    cache. Where several releases are there, this picks the one globato does: built
+    from the file's own ATL03 release if there is one, and otherwise the newest.
+    """
+    fields = Path(h5_fn).name.split("_")
+    if len(fields) <= _ATL_RELEASE_FIELD:
+        return ""
+    names = {
+        path.name
+        for folder in (Path(h5_fn).parent, Path(cache_dir))
+        for path in folder.glob(f"ATL24_{fields[1]}_{fields[2]}_*.h5")
+    }
+    release = fields[_ATL_RELEASE_FIELD]
+    return max(
+        names,
+        key=lambda name: (_atl_release_from_filename(name) == release, name),
+        default="",
+    )
+
+
 def _delta_time_to_yyyymmdd(delta_time: float) -> int:
     """Convert ICESat-2 delta_time (seconds since 2018-01-01) to a YYYYMMDD integer."""
     return int(
@@ -459,6 +482,7 @@ class IS2Database:
         "granule_id",
         "filename",
         "source_granule",
+        "atl24_granule",
         "laser_name",
         "horizontal_datum",
         "vertical_datum",
@@ -569,6 +593,7 @@ class IS2Database:
         self.last_gdf_bbox: tuple | None = None
         self.last_gdf_date_range: tuple[int, int] | None = None
         self.last_gdf_result = None
+        self._warned_of_atl24 = False
 
         # For now, we only build this database in WGS84 / EGM2008 coordinates.
         # Can experiment with other coordinate systems later.
@@ -728,6 +753,7 @@ class IS2Database:
             "granule_id": ["placeholder"],
             "filename": ["placeholder"],
             "source_granule": ["placeholder"],
+            "atl24_granule": [""],
             "laser_name": ["all"],
         }
         for base in cls._BBOX_BASES:
@@ -762,6 +788,7 @@ class IS2Database:
                     cls._source_granule_from_filename(filename),
                 ),
             ),
+            "atl24_granule": str(attrs.get("atl24_granule", "")),
             "laser_name": str(attrs.get("laser_name", "all")),
         }
         record.update(
@@ -1131,7 +1158,8 @@ class IS2Database:
         Everything that describes the photons themselves (data_bbox, zbounds, the
         per-class counts) is computed from df. base_attrs supplies the rest:
         'source_granule', 'downloaded_on_utc', 'horizontal_datum' and
-        'vertical_datum', and optionally 'laser_name'.
+        'vertical_datum', and optionally 'laser_name' and 'atl24_granule' (the ATL24
+        file that the class-40 photons came from).
         """
         xmin, xmax = float(df["x"].min()), float(df["x"].max())
         ymin, ymax = float(df["y"].min()), float(df["y"].max())
@@ -1147,6 +1175,7 @@ class IS2Database:
         return {
             "granule_id": Path(nc_fn).stem,
             "source_granule": str(base_attrs["source_granule"]),
+            "atl24_granule": str(base_attrs.get("atl24_granule", "")),
             "laser_name": str(base_attrs.get("laser_name", "all")),
             "query_bbox": [float(v) for v in query_bbox[:4]]
             + [int(v) for v in query_bbox[4:]],
@@ -1242,6 +1271,12 @@ class IS2Database:
             query_bbox,
             {
                 "source_granule": self._granule_stem(h5_fn),
+                "atl24_granule": _atl24_granule_on_disk(
+                    h5_fn,
+                    self.icesat2_download_dir,
+                )
+                if (df["class_code"] == SEAFLOOR).any()
+                else "",
                 "downloaded_on_utc": datetime.datetime.now(datetime.UTC).strftime(
                     "%Y%m%d",
                 ),
@@ -1334,6 +1369,7 @@ class IS2Database:
                 "source_granule",
                 cls._source_granule_from_filename(Path(nc_fn).name),
             ),
+            "atl24_granule": attrs.get("atl24_granule", ""),
             "laser_name": attrs.get("laser_name", "all"),
             "downloaded_on_utc": attrs.get(
                 cls._stored_col_name("downloaded_on_utc", attrs),
@@ -1755,7 +1791,12 @@ class IS2Database:
 
         data = {}
         for col in cls._INDEX_STR_COLS:
-            data[col] = ds[col].to_numpy().astype(str)
+            # Indexes written before atl24_granule was added have no such column.
+            data[col] = (
+                ds[col].to_numpy().astype(str)
+                if col in ds or col != "atl24_granule"
+                else np.full(ds.sizes["record"], "")
+            )
         for col in (
             *cls._INDEX_INT_COLS,
             *cls._INDEX_BBOX_INT_COLS,
@@ -1899,6 +1940,36 @@ class IS2Database:
 
         return df
 
+    @staticmethod
+    def _mismatched_atl24_rows(gdf: pd.DataFrame) -> pd.Series:
+        """Return a boolean Series marking tiles whose ATL24 is of another release.
+
+        A tile is marked if it holds class-40 photons and its ATL24 granule was built
+        from a different ATL03 release than the tile's own photons, or was not
+        recorded (by an earlier version of IVERT).
+        """
+        atl03_release = gdf["source_granule"].map(_atl_release_from_filename)
+        atl24_release = gdf["atl24_granule"].map(_atl_release_from_filename)
+        return (gdf["numphotons_bathy_floor"] > 0) & (atl24_release != atl03_release)
+
+    def _warn_of_mismatched_atl24(self, gdf: pd.DataFrame) -> None:
+        """Warn, once per database object, of tiles _mismatched_atl24_rows() marks."""
+        n_tiles = int(self._mismatched_atl24_rows(gdf).sum())
+        if n_tiles == 0 or self._warned_of_atl24:
+            return
+        self._warned_of_atl24 = True
+        logger.warning(
+            "%d of the %d photon tiles here have seafloor (class 40) photons from an "
+            "ATL24 release that does not match their ATL03 data, or was not recorded. "
+            "Run 'ivert database download --replace' over this area to get seafloor "
+            "photons from the matching ATL24 release, where there is one. First "
+            "delete any ATL24 files of the older release (such as ATL24_*_006_*.h5) "
+            "from %s, or update globato: versions up to 0.6.1 reuse them.",
+            n_tiles,
+            len(gdf),
+            self.icesat2_download_dir / "icesat2",
+        )
+
     def query_photons(
         self,
         bbox: BBoxWithDates,
@@ -1940,6 +2011,9 @@ class IS2Database:
             return None
 
         logger.debug("Reading %d granules overlapping %r.", len(gdf_subset), bbox)
+
+        if photon_classes is None or SEAFLOOR in photon_classes:
+            self._warn_of_mismatched_atl24(gdf_subset)
 
         granules_dir = self.granules_dir
         logger.debug(
