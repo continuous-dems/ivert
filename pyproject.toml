@@ -54,7 +54,7 @@ test = [
 # information of their own. Keep the conda command in CONTRIBUTING.md's "Type
 # checking" section in step with this list.
 typecheck = [
-    "mypy==2.3.1",
+    "mypy==2.5.0",
     "pandas-stubs",
     "scipy-stubs",
     "types-colorama",

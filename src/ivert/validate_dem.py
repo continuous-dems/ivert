@@ -2812,14 +2812,11 @@ def _remove_outliers(
     meanval, stdval = diff_mean.mean(), diff_mean.std()
     low_cutoff = meanval - (stdval * outliers_sd_threshold)
     hi_cutoff = meanval + (stdval * outliers_sd_threshold)
-    results_dataframe = results_dataframe[
+    kept: pd.DataFrame = results_dataframe[
         (diff_mean >= low_cutoff) & (diff_mean <= hi_cutoff)
     ].copy()
-    logger.info(
-        "%s DEM cells after removing outliers.",
-        f"{len(results_dataframe):,}",
-    )
-    return results_dataframe
+    logger.info("%s DEM cells after removing outliers.", f"{len(kept):,}")
+    return kept
 
 
 def _write_empty_results_marker(

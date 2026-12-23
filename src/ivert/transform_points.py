@@ -291,4 +291,5 @@ def apply_vertical_transform(
             grid_fn,
         )
 
-    return z + shifts
+    shifted: np.ndarray = z + shifts
+    return shifted
