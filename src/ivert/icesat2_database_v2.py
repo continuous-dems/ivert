@@ -269,6 +269,24 @@ def _drop_low_confidence_bathy(
     ]
 
 
+def _drop_low_signal_confidence(
+    photons_df: pd.DataFrame,
+    min_confidence_level: int,
+) -> pd.DataFrame:
+    """Drop the photons whose ATL03 signal confidence is below the minimum level.
+
+    Bathy-floor photons are kept whatever theirs is. The level stored is ATL03's
+    confidence for land, which is often low over water, and ATL24 gives those photons
+    a confidence of its own (see _drop_low_confidence_bathy).
+    """
+    if min_confidence_level <= 1 or "confidence" not in photons_df.columns:
+        return photons_df
+    return photons_df[
+        (photons_df["class_code"] == SEAFLOOR)
+        | (photons_df["confidence"] >= min_confidence_level)
+    ]
+
+
 # --- Sizing the classification worker pool ----------------------------------
 # A subset is classified in memory: its photons expand into ~16 float64 columns
 # plus the classifiers' temporaries. Measured on the largest subset of a Southern
@@ -1117,10 +1135,9 @@ class IS2Database:
         if len(df) == 0:
             return None
 
-        if min_confidence_level > 1 and "confidence" in df.columns:
-            df = df[df["confidence"] >= min_confidence_level]
-            if len(df) == 0:
-                return None
+        df = _drop_low_signal_confidence(df, min_confidence_level)
+        if len(df) == 0:
+            return None
 
         # Each photon's cumulative along-track distance, looked up by its row in
         # the file (see _along_track_of_photons).
@@ -1989,7 +2006,8 @@ class IS2Database:
             min_bathy_confidence: The minimum ATL24 confidence for bathymetric
                 (class 40) photons to include (0.0-1.0).
             min_confidence_level: The minimum ATL03 signal confidence level to include
-                (1-4). 1 keeps all photons.
+                (1-4). 1 keeps all photons. Not applied to bathy-floor (class 40)
+                photons.
             # download_new_data : bool
             #     Whether to download new ICESat-2 data from NASA if the current
             database doesn't contain the entire bounding box.
@@ -2036,8 +2054,7 @@ class IS2Database:
 
         photons_df = _drop_low_confidence_bathy(photons_df, min_bathy_confidence)
 
-        if min_confidence_level > 1 and "confidence" in photons_df.columns:
-            photons_df = photons_df[photons_df["confidence"] >= min_confidence_level]
+        photons_df = _drop_low_signal_confidence(photons_df, min_confidence_level)
 
         if len(photons_df) > 0:
             logger.debug(
