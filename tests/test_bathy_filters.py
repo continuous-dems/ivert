@@ -46,3 +46,14 @@ def test_reference_values_are_sampled_at_points():
     )
 
     np.testing.assert_array_equal(values, [0.0, 11.0, 5.0, np.nan])
+
+
+def test_the_shallow_shelf_guard_is_on_unless_turned_off():
+    """IVERT's own config sets the guard; 'none' still turns it off for a run."""
+    settings = bathy_filters.BathyFilterSettings
+
+    assert settings.from_config().offshore_min_ref_depth_m == 10
+    assert (
+        settings.from_config(offshore_min_ref_depth_m="none").offshore_min_ref_depth_m
+        is None
+    )

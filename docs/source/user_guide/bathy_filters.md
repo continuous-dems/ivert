@@ -24,7 +24,7 @@ ATL24's own per-photon fields (`confidence`, `low_confidence_flag`, `sigma_tvu` 
 | | | | Search radius (1000 m) | `--bathy-ref-window M` | `bathy_ref_window_m` |
 | B | `offshore` | Near-surface photons in open water, far from the coast | Near-surface depth (5 m) | `--bathy-near-surface M` | `bathy_near_surface_m` |
 | | | | Distance from the coast (500 m) | `--bathy-min-coast-dist M` | `bathy_min_coast_dist_m` |
-| | | | Optional shallow-bank guard (off) | `--bathy-offshore-min-ref-depth M` | `bathy_offshore_min_ref_depth_m` |
+| | | | Min reference depth (10 m) | `--bathy-offshore-min-ref-depth M` | `bathy_offshore_min_ref_depth_m` |
 | C | `reference` | Photons far shallower than the reference bathymetry | Tolerance (30 m) | `--bathy-ref-tolerance M` | `bathy_ref_tolerance_m` |
 | D | `land` | Photons well below sea level on dry land | Max depth below sea level (10 m) | `--bathy-land-max-below-sl M` | `bathy_land_max_below_sl_m` |
 
@@ -55,13 +55,13 @@ In the CRM Vol 6 North data, this test alone removed 97.7% of the false offshore
 - the photon is outside the landmask;
 - it is less than `bathy_near_surface_m` below sea level;
 - it is more than `bathy_min_coast_dist_m` from the coastline;
-- if `bathy_offshore_min_ref_depth_m` is set, the reference bathymetry is also deeper than that.
+- the reference bathymetry there is deeper than `bathy_offshore_min_ref_depth_m`.
 
-A real seafloor photon a couple of metres deep means very shallow water, which is almost always close to shore. A photon that shallow, far from any coast, is most likely a return from the sea surface itself. Test B catches the surface returns that test A misses: those in water only moderately deep, or over areas where the reference is coarse.
+A photon a couple of metres deep, far from any coast and over deeper water, is most likely a return from the sea surface itself. Test B catches the surface returns that test A misses: those in water only moderately deep, or over areas where the reference is coarse.
 
 "Sea level" here is the EGM2008 geoid, which does not include the tide, storm surge, or the ocean's dynamic topography. Where tides are small (about 2 m in southern California) that makes little difference. In macrotidal areas, raise `bathy_near_surface_m` so that photons at low tide aren't mistaken for surface returns. (Issue #112 tracks storing the actual sea surface per photon to replace this approximation.)
 
-Shallow banks far from any coast, such as the Bahamas Banks, are where test B can go wrong: there, real seafloor photons are genuinely shallow and far offshore. Setting `bathy_offshore_min_ref_depth_m` (for example, to 10 m) makes test B fire only where the reference also says the water is deep. In the southern California data, a 10 m guard kept 84% of what test B caught and lost no good photons.
+On wide, shallow shelves and banks, such as those off west Florida, the Florida Keys and the Bahamas, real seafloor is only a few metres deep many kilometres from any coast. `bathy_offshore_min_ref_depth_m` protects it: test B fires only where the reference says the water is deeper than that. In a comparison with NOAA and USGS survey grids over six US coastal regions (72 ATL24 version 3 granules, confidence 0.9 and up), the four tests kept 99.9% of the real seafloor photons with the 10 m default, and 41% without it. They left 0.2% false photons with it, and 0.5% without. Set it to `none` to run test B at any depth, as IVERT 0.7.1 and earlier did.
 
 The landmask counts lakes as land, so test B never fires on lakes. Photons in areas with no landmask coverage are skipped by B and D, with a warning.
 
@@ -102,7 +102,7 @@ Each `_summary_stats.txt` file ends with a section listing:
     Rules applied: deep, offshore, reference, land
     Reference bathymetry: ETOPO 2022 15" surface elevation (EGM2008)
     'deep' removes photons where the shallowest reference cell within 1000 m is deeper than 30 m
-    'offshore' removes photons outside the landmask, less than 5 m below the EGM2008 geoid, and more than 500 m from the coastline
+    'offshore' removes photons outside the landmask, less than 5 m below the EGM2008 geoid, and more than 500 m from the coastline, where the reference is deeper than 10 m
     'reference' removes photons more than 30 m shallower than the reference
     'land' removes photons inside the landmask and more than 10 m below the EGM2008 geoid
     Bathymetry photons before filtering (photons): 393
@@ -121,12 +121,12 @@ The same record is stored as an attribute of the `_results.h5` file. A summary f
 
 | | |
 |---|---|
-| **Used by** | Tests A and C, and B when `bathy_offshore_min_ref_depth_m` is set |
+| **Used by** | Tests A and C, and B unless `bathy_offshore_min_ref_depth_m` is `none` |
 | **Where** | `<cache_directory>/etopo/` (default `~/.ivert/cache/etopo/`) |
 | **What** | ETOPO 2022 15-arc-second surface elevation tiles, in metres relative to EGM2008. Each tile covers 15° × 15° and is 20–35 MB. |
 | **When** | Downloaded from NOAA NCEI the first time a validation needs a tile, then reused. Validations read only the part of a tile around their photons. |
 
-This is a public, fixed dataset that downloads in seconds, so it is kept only in the cache. Clearing the cache (`ivert cache delete`) is safe: the next validation downloads it again. Validating offline right after a cache clear fails, with a message saying to reconnect or turn off tests A and C.
+This is a public, fixed dataset that downloads in seconds, so it is kept only in the cache. Clearing the cache (`ivert cache delete`) is safe: the next validation downloads it again. Validating offline right after a cache clear fails, with a message saying to reconnect or turn off tests A, B and C.
 
 To use your own reference instead, pass `--bathy-ref-raster FILE`, or set `bathy_ref_raster`. The raster must hold heights in metres, positive up, relative to the EGM2008 geoid; IVERT does not convert it from another vertical datum. Any horizontal coordinate system works.
 
@@ -170,8 +170,8 @@ ivert validate mydem.tif --bathy-max-depth 40
 # Macrotidal coast: allow for up to about 6 m of tide below the geoid
 ivert validate mydem.tif --bathy-near-surface 8
 
-# Shallow banks far from any coast: only run 'offshore' where the reference is deeper than 10 m
-ivert validate mydem.tif --bathy-offshore-min-ref-depth 10
+# Run 'offshore' at any depth, as IVERT 0.7.1 and earlier did
+ivert validate mydem.tif --bathy-offshore-min-ref-depth none
 
 # Use a finer local reference bathymetry, with a tighter tolerance to match
 ivert validate mydem.tif --bathy-ref-raster local_bathy_egm2008.tif --bathy-ref-tolerance 10

@@ -3469,8 +3469,8 @@ def _run_validate(
     default=None,
     metavar="M",
     help="'offshore' filter: apply only where the reference is also deeper than this, "
-    "to protect shallow banks. 'none' turns it off. "
-    "Overrides 'bathy_offshore_min_ref_depth_m' (default: off).",
+    "to protect shallow shelves and banks. 'none' applies it at any depth. "
+    "Overrides 'bathy_offshore_min_ref_depth_m' (default: 10).",
 )
 @click.option(
     "--bathy-ref-raster",

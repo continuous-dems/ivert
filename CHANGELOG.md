@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Database tiles record the ATL24 granule their seafloor (class 40) photons came from, in the `atl24_granule` attribute and index column (#243). `ivert validate` warns when it reads tiles whose ATL24 granule was built from a different ATL03 release than their own photons, or was not recorded.
 
 ### Changed
+- The `offshore` bathymetry filter now applies only where the reference bathymetry is deeper than 10 m: `bathy_offshore_min_ref_depth_m` defaults to 10 instead of off (#245). At any depth, it removed most of the real seafloor on wide, shallow shelves, such as those off west Florida and the Florida Keys. `--bathy-offshore-min-ref-depth none` restores the old behavior. With the filter on, IVERT now always reads the reference bathymetry (ETOPO 2022 by default).
 - `atl24_date_cutoff` is now 2026-06-13, the last full day of ATL24 version 3 (#243). Version 2 ended on 2024-11-07.
 - `_summary_stats.txt` gives its statistics to three decimal places instead of two (#238). Values below 0.01 still get enough places to show two significant digits.
 - IVERT finds globato's ICESat-2 reader at the path [globato #363](https://github.com/continuous-dems/globato/pull/363) moves it to, `globato.elevation.streams.readers.icesat2`, and falls back to the old one, `globato.streams.readers.icesat2` (#241). It works with globato releases from before and after the move.
