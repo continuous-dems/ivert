@@ -100,7 +100,7 @@ def test_offshore_flags_near_surface_photons_far_from_the_coast(reads):
     )
 
     assert flags["offshore"].tolist() == [True, False, False, False]
-    assert reads == ["landmask"]
+    assert sorted(reads) == ["landmask", "reference"]
 
 
 def test_offshore_skips_photons_with_no_landmask_and_says_so(reads, caplog):
@@ -112,21 +112,25 @@ def test_offshore_skips_photons_with_no_landmask_and_says_so(reads, caplog):
     assert "1 class-40 photons lie where no OSM landmask is available" in caplog.text
 
 
-def test_offshore_can_spare_shallow_banks(reads):
-    """With a minimum reference depth, a photon over the 10 m bank is kept."""
+def test_offshore_spares_shallow_shelves(reads):
+    """A near-surface photon over the 10 m shelf may be real seafloor, so it is kept.
+
+    The rule once fired at any depth by default, and removed most of the real
+    seafloor off west Florida and the Keys.
+    """
     lons, heights = [0.045, 0.07], [-1, -1]
 
-    without = _evaluate(lons, heights, reads, rules=("offshore",))
-    with_min = _evaluate(
+    by_default = _evaluate(lons, heights, reads, rules=("offshore",))
+    at_any_depth = _evaluate(
         lons,
         heights,
         reads,
         rules=("offshore",),
-        offshore_min_ref_depth_m=50.0,
+        offshore_min_ref_depth_m=None,
     )
 
-    assert without["offshore"].tolist() == [True, True]
-    assert with_min["offshore"].tolist() == [False, True]
+    assert by_default["offshore"].tolist() == [False, True]
+    assert at_any_depth["offshore"].tolist() == [True, True]
 
 
 def test_only_the_enabled_rules_come_back(reads):

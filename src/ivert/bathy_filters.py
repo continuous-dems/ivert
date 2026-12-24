@@ -9,9 +9,10 @@ or the OpenStreetMap coastline landmask, and drops the photon if it fails:
 
     deep       The shallowest reference cell within 'ref_window_m' is deeper than
                'max_depth_m', well past the depth ICESat-2 can see the seafloor.
-    offshore   Outside the landmask, within 'near_surface_m' of the sea surface, and
-               more than 'min_coast_dist_m' from the coastline: surface returns in
-               open water.
+    offshore   Outside the landmask, within 'near_surface_m' of the sea surface,
+               more than 'min_coast_dist_m' from the coastline, and where the
+               reference is deeper than 'offshore_min_ref_depth_m': surface returns
+               in open water.
     reference  Shallower than the reference bathymetry by more than 'ref_tolerance_m'.
     land       Inside the landmask and more than 'land_max_below_sl_m' below sea level.
 
@@ -96,8 +97,9 @@ class BathyFilterSettings:
             bathymetry by more than this.
         land_max_below_sl_m: 'land' fires on photons inside the landmask and more than
             this far below the EGM2008 geoid.
-        offshore_min_ref_depth_m: If set, 'offshore' fires only where the reference is
-            also deeper than this, which protects shallow banks far from any coast.
+        offshore_min_ref_depth_m: 'offshore' fires only where the reference is also
+            deeper than this, which protects the real seafloor of shallow shelves and
+            banks far from any coast. None fires at any reference depth.
         ref_raster: Reference bathymetry raster (heights in metres, positive up,
             relative to EGM2008). None uses ETOPO 2022.
 
@@ -110,7 +112,7 @@ class BathyFilterSettings:
     min_coast_dist_m: float = 500.0
     ref_tolerance_m: float = 30.0
     land_max_below_sl_m: float = 10.0
-    offshore_min_ref_depth_m: float | None = None
+    offshore_min_ref_depth_m: float | None = 10.0
     ref_raster: str | None = None
 
     def __post_init__(self) -> None:
@@ -775,7 +777,7 @@ def _load_reference(
             msg = (
                 "Could not fetch the ETOPO 2022 reference bathymetry for the "
                 f"bathymetry filters over {bounds}. Rerun with a network connection, "
-                "or turn off the 'deep' and 'reference' filters."
+                "or turn off the 'deep', 'offshore' and 'reference' filters."
             )
             raise RuntimeError(msg)
 
