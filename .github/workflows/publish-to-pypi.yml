@@ -23,7 +23,7 @@ jobs:
         fetch-depth: 0
 
     - name: "Set up uv and Python"
-      uses: "astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e"  # v10.3.2
+      uses: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951"  # v10.4.2
       with:
         # IVERT is pure Python, so the built wheel is py3-none-any no matter
         # which interpreter runs here. This version is what the "Test built
